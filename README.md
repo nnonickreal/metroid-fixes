@@ -1,4 +1,4 @@
-# Metroid Fixes for Nothing Phone (3)
+# Metroid Fixes
 
 [English](#english) · [Русский](#русский)
 
