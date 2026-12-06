@@ -1,0 +1,762 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pixel Haptics</title>
+<style>
+  :root {
+    --bg: #000; --card: #0d0d0f; --card2: #141417; --sel: #141418;
+    --line: rgba(255, 255, 255, .14); --line-hi: rgba(255, 255, 255, .35);
+    --text: #f4f4f5; --muted: #a1a1aa; --muted2: #71717a;
+    --red: #ff5a4e; --ok: #7dff9e;
+    --ease: cubic-bezier(.16, 1, .3, 1);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin: 0; background: var(--bg); color: var(--text); -webkit-font-smoothing: antialiased;
+         font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+         padding: calc(env(safe-area-inset-top) + 16px) 16px 48px; }
+  .head { display: flex; align-items: center; gap: 10px; border-bottom: 1px solid var(--line);
+          padding-bottom: 14px; margin-bottom: 16px; }
+  h1 { flex: 1; font-size: 21px; font-weight: 500; letter-spacing: .06em; margin: 0; }
+  .lang { display: flex; border: 1px solid var(--line); border-radius: 8px; padding: 2px; }
+  .lang button { border: 0; background: transparent; color: var(--muted); border-radius: 6px;
+                 padding: 5px 11px; font: inherit; font-size: 12px; font-weight: 500; letter-spacing: .04em;
+                 transition: background .2s var(--ease), color .2s var(--ease); }
+  .lang button.on { background: #fff; color: #000; }
+  .sub { border: 1px solid var(--line); background: var(--card); border-radius: 12px; padding: 13px 15px;
+         color: var(--muted); font-size: 12px; line-height: 1.5; margin-bottom: 14px; }
+  .sub b { color: var(--text); font-weight: 500; }
+  .status { display: flex; gap: 14px; flex-wrap: wrap; margin: 0 2px 6px; }
+  .pill { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+  .pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--muted2); flex: none; }
+  .pill.ok::before { background: var(--ok); animation: pulse 2.2s infinite cubic-bezier(.4, 0, .6, 1); }
+  .pill.bad::before { background: var(--red); box-shadow: 0 0 8px rgba(255, 90, 78, .5); }
+  @keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(125, 255, 158, .5); } 50% { box-shadow: 0 0 0 5px rgba(125, 255, 158, 0); } }
+  .group { color: var(--muted); font-size: 13px; font-weight: 500; letter-spacing: .04em;
+           margin: 20px 4px 8px; }
+  .list { background: var(--card); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .item { display: flex; align-items: center; gap: 12px; padding: 13px 14px; cursor: pointer;
+          border-top: 1px solid var(--line); transition: background .18s var(--ease); }
+  .list > :first-child { border-top: 0; }
+  .item:active { background: var(--card2); }
+  .item .t { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 500; }
+  .item .t small { display: block; color: var(--muted); font-size: 12px; font-weight: 400; white-space: nowrap;
+                   overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+  .item .t small.on { color: var(--ok); }
+  .item .chev { color: var(--muted2); font-size: 20px; transition: transform .25s var(--ease); }
+  .item .chev.open { transform: rotate(90deg); }
+  .qplay, .play { flex: none; width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--line);
+                  background: #000; color: var(--text); font-size: 12px;
+                  transition: background .18s var(--ease), color .18s var(--ease), transform .12s var(--ease); }
+  .qplay:active, .play:active { background: #fff; color: #000; transform: scale(.92); }
+  .empty { padding: 13px 14px; color: var(--muted); font-size: 12px; }
+  .acts { display: flex; gap: 6px; flex-wrap: wrap; padding: 0 14px 12px; }
+  .acts .btn { min-width: 0; flex: 1 1 28%; padding: 9px 6px; margin: 0; }
+  .top { display: flex; align-items: center; gap: 10px; border-bottom: 1px solid var(--line);
+         padding-bottom: 12px; margin-bottom: 14px; }
+  .back { border: 1px solid var(--line); background: #000; color: var(--text); border-radius: 8px;
+          padding: 7px 12px; font: inherit; font-size: 13px; font-weight: 500;
+          transition: background .18s var(--ease), color .18s var(--ease), transform .12s var(--ease); }
+  .back:active { background: #fff; color: #000; transform: scale(.96); }
+  .top h2 { font-size: 18px; font-weight: 500; margin: 0; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+          padding: 16px; margin-bottom: 14px; }
+  .card h3 { color: var(--muted); font-size: 13px; font-weight: 500; letter-spacing: .04em;
+             margin: 0 0 12px; }
+  .hint { color: var(--muted); font-size: 12px; line-height: 1.5; margin-bottom: 14px; }
+  .pats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .pat { display: flex; align-items: center; gap: 8px; background: #000; border: 1px solid var(--line);
+         border-radius: 8px; padding: 7px 6px 7px 9px; cursor: pointer; font-size: 13px; font-weight: 500;
+         line-height: 1.25; transition: border-color .15s var(--ease), background .15s var(--ease), transform .12s var(--ease); }
+  .pat:active { transform: scale(.98); background: var(--card2); }
+  .pat.sel { border-color: var(--line-hi); background: var(--sel); }
+  .pat .name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .pat .play { width: 28px; height: 28px; }
+  .pat .name small { display: block; color: var(--muted); font-size: 11.5px; font-weight: 400; }
+  .row { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+  .row label { flex: none; width: 100px; color: var(--muted); font-size: 12px; font-weight: 500; }
+  .row input[type=range] { flex: 1; min-width: 0; accent-color: #fff; }
+  .row .val { flex: none; width: 52px; text-align: right; font: 12px monospace; color: var(--text); }
+  .btns { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+  .btn { flex: 1; min-width: 120px; border: 1px solid var(--line); background: #000; color: var(--text);
+         border-radius: 8px; padding: 10px 14px; font: inherit; font-size: 13px; font-weight: 500; letter-spacing: .03em;
+         transition: background .18s var(--ease), border-color .18s var(--ease), color .18s var(--ease), transform .12s var(--ease); }
+  .btn:active { background: #fff; color: #000; border-color: #fff; transform: scale(.96); }
+  .btn.primary { background: #fff; color: #000; border-color: #fff; }
+  .btn.primary:active { background: #d4d4d8; border-color: #d4d4d8; }
+  .btn.danger { color: var(--red); border-color: rgba(255, 90, 78, .6); }
+  .btn.danger:active, .btn.armed { background: var(--red); border-color: var(--red); color: #fff; }
+  input[type=text] { width: 100%; background: #000; border: 1px solid var(--line); color: var(--text);
+                     border-radius: 8px; padding: 10px 14px; font: inherit; font-size: 13px; outline: none;
+                     transition: border-color .2s ease, box-shadow .2s ease; }
+  input[type=text]:focus { border-color: rgba(255, 255, 255, .45); box-shadow: 0 0 0 3px rgba(255, 255, 255, .05); }
+  .switch { display: flex; align-items: center; gap: 10px; margin-top: 14px; color: var(--muted); font-size: 12px; }
+  .switch input { width: 18px; height: 18px; accent-color: #fff; }
+  .gap { display: block; height: 7px; }
+  s { color: var(--muted2); }
+  .note { color: var(--muted2); font-size: 11.5px; line-height: 1.5; margin-top: 10px; }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 16px) scale(.96); max-width: calc(100% - 32px);
+           background: var(--card); border: 1px solid var(--line); color: var(--text); padding: 9px 14px; border-radius: 8px;
+           font-size: 12px; opacity: 0; pointer-events: none; z-index: 9;
+           transition: opacity .25s var(--ease), transform .3s var(--ease); }
+  .toast.show { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  @keyframes pageFwd { from { opacity: 0; transform: translateX(32px); } }
+  @keyframes pageBack { from { opacity: 0; transform: translateX(-32px); } }
+  @keyframes rise { from { opacity: 0; transform: translateY(12px); } }
+  @keyframes fade { from { opacity: 0; } }
+  .a-fwd { animation: pageFwd .3s var(--ease) both; }
+  .a-back { animation: pageBack .3s var(--ease) both; }
+  .a-fade { animation: fade .25s ease both; }
+  .a-rise { animation: rise .36s var(--ease) both; animation-delay: calc(var(--i, 0) * 28ms); }
+  .fold { display: grid; grid-template-rows: 1fr; opacity: 1;
+          transition: grid-template-rows .42s cubic-bezier(.4, 0, .2, 1), opacity .34s ease, border-color .34s ease; }
+  .fold > .in { min-height: 0; overflow: hidden; }
+  .fold.shut { grid-template-rows: 0fr; opacity: 0; border-color: transparent; }
+  .prow + .prow, .prow + .fold, .fold + .prow { border-top: 1px solid var(--line); }
+  .prow .item { border-top: 0; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<div id="home">
+  <div class="head"><h1>Pixel Haptics</h1>
+    <div class="lang" id="lang"><button data-l="ru">RU</button><button data-l="en">EN</button></div></div>
+  <div class="sub" id="sub"></div>
+  <div class="status" id="status"></div>
+  <div id="groups"></div>
+</div>
+<div id="detail" class="hidden"></div>
+<div class="toast" id="toast"></div>
+
+<script src="strings.js"></script>
+<script>
+"use strict";
+const MOD = "/data/adb/modules/pixel-haptics-metroid";
+const USER_DIR = "/data/adb/pixel-haptics/presets";
+const EXPORT_DIR = "/sdcard/Download/PixelHaptics";
+const IMPORT_DIRS = [EXPORT_DIR, "/sdcard/Download"];
+const FORMAT = "pixel-haptics-preset";
+
+// primitive ids: 1 CLICK, 2 THUD, 3 SPIN, 4 QUICK_RISE, 5 SLOW_RISE, 6 QUICK_FALL, 7 TICK, 8 LOW_TICK
+const PATTERNS = {
+  click:      [[1, 1.0, 0]],
+  click_soft: [[1, 0.55, 0]],
+  tick:       [[7, 1.0, 0]],
+  tick_light: [[7, 0.55, 0]],
+  low:        [[8, 1.0, 0]],
+  low_soft:   [[8, 0.55, 0]],
+  low_click:  [[8, 0.5, 0], [1, 0.7, 12]],
+  bump:       [[8, 0.9, 0], [8, 0.6, 25]],
+  hum:        [[8, 0.8, 0], [8, 0.8, 8], [8, 0.8, 8], [8, 0.6, 8]],
+  dbl_tick:   [[7, 0.9, 0], [7, 0.9, 50]],
+  dbl_click:  [[1, 0.8, 0], [1, 0.8, 70]],
+  triple:     [[7, 0.8, 0], [7, 0.8, 40], [7, 0.8, 40]],
+  crackle:    [[7, 0.7, 0], [7, 0.7, 25], [7, 0.7, 25], [7, 0.7, 25], [7, 0.7, 25]],
+  heavy:      [[1, 1.0, 0], [8, 0.8, 10]],
+  bounce:     [[1, 1.0, 0], [7, 0.6, 60], [7, 0.35, 50]],
+  spring:     [[1, 0.9, 0], [8, 0.6, 40], [8, 0.35, 40]],
+  drop:       [[7, 0.9, 0], [6, 0.6, 10]],
+  thud:       [[2, 0.8, 0]],
+  thud_click: [[2, 0.7, 0], [1, 0.8, 40]],
+  dbl_thud:   [[2, 0.8, 0], [2, 0.6, 120]],
+  heartbeat:  [[2, 0.7, 0], [2, 0.5, 180]],
+  rise:       [[4, 0.8, 0]],
+  rise_click: [[4, 0.6, 0], [1, 0.8, 0]],
+  slow_rise:  [[5, 0.8, 0]],
+  slow_click: [[5, 0.7, 0], [1, 0.9, 0]],
+  cock:       [[4, 0.5, 0], [7, 0.9, 30], [1, 1.0, 60]],
+  fall:       [[6, 0.9, 0]],
+  fall_tick:  [[6, 0.8, 0], [7, 0.7, 10]],
+  wave:       [[4, 0.8, 0], [6, 0.8, 0]],
+  slide_up:   [[8, 0.3, 0], [8, 0.45, 20], [8, 0.6, 20], [8, 0.75, 20], [8, 0.9, 20], [8, 1.0, 20]],
+  slide_down: [[8, 1.0, 0], [8, 0.85, 20], [8, 0.7, 20], [8, 0.55, 20], [8, 0.4, 20], [8, 0.3, 20]],
+  spin:       [[3, 0.8, 0]],
+  dbl_spin:   [[3, 0.7, 0], [3, 0.7, 30]],
+  off:        [],
+};
+const SLIDER_PATTERNS = ["low", "low_soft", "tick", "tick_light", "click_soft", "bump", "crackle", "off"];
+const RAMP_MODES = ["rise", "ticks", "steps", "orig", "off"];
+const GROUPS = [
+  { id: "sysui", items: [{ key: "shade" }, { key: "nav_shade" }, { key: "tile_on" }, { key: "tile_off" },
+                         { key: "slider", slider: true }] },
+  { id: "launcher", ramp: true, items: [{ key: "recents_scroll" }] },
+  { id: "system", items: [{ key: "long_press", sys: 0 }, { key: "back_pull", sys: 23 }, { key: "back_release", sys: 24 },
+                          { key: "kbd_tap", sys: 3 }, { key: "kbd_release", sys: 7 }] },
+];
+const ALL = GROUPS.flatMap(g => g.items);
+const byKey = k => ALL.find(a => a.key === k);
+
+let lang = "en";
+const T = () => TEXT[lang];
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const rich = s => esc(s).replace(/\s*&lt;br\s*\/?&gt;\s*/g, '<span class="gap"></span>')
+  .replace(/&lt;(\/?)b&gt;/g, "<$1b>").replace(/~~(.+?)~~/g, "<s>$1</s>");
+
+// factory settings = built-in preset "pixel" (presets/01-pixel.json)
+const DEFAULT = {
+  ui: {
+    shade: { p: "low_soft", s: 55, g: 1.65, sat: 1.5 },
+    nav_shade: { p: "bump", s: 60, g: 1.3, sat: 0 },
+    tile_on: { p: "dbl_click", s: 100, g: 2.9, sat: 4.9 },
+    tile_off: { p: "dbl_click", s: 100, g: 2.9, sat: 4.9 },
+    slider: { p: "tick_light", s: 25, g: 0.95, sat: 1.8, step: 6, prog: true },
+    recents_scroll: { p: "thud", s: 10, g: 0.95, sat: 0 },
+    long_press: { p: "low_soft", s: 100, g: 1.05, sat: 2 },
+    back_pull: { p: "low_soft", s: 100, g: 0.6, sat: 0.4 },
+    back_release: { p: "tick", s: 30, g: 1.2, sat: 1 },
+    kbd_tap: { p: "click_soft", s: 55, g: 2.2, sat: 2.2 },
+    kbd_release: { p: "click", s: 10, g: 0.9, sat: 0 },
+  },
+  engine: { eff: 1.45, prim: 1.6, sat: 2.2 },
+  ramp: { mode: "ticks", ms: 490, gain: 0.3, curve: 1.6 },
+};
+const DEF_ENGINE = DEFAULT.engine, DEF_RAMP = DEFAULT.ramp;
+const defaults = k => ({ ...DEFAULT.ui[k] });
+let ui = {}, engine = { ...DEF_ENGINE }, ramp = { ...DEF_RAMP };
+
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const num = (v, a, b, d) => (v === null || v === "" || !isFinite(+v)) ? d : Math.round(clamp(+v, a, b) * 100) / 100;
+function normUi(src) {
+  const out = {};
+  for (const a of ALL) {
+    const d = defaults(a.key), s = (src && src[a.key]) || {};
+    const okPat = s.p === "sys" ? a.sys !== undefined
+      : PATTERNS[s.p] !== undefined && (!a.slider || SLIDER_PATTERNS.includes(s.p));
+    const u = { p: okPat ? s.p : d.p, s: num(s.s, 10, 100, d.s), g: num(s.g, 0.6, 2.9, d.g), sat: num(s.sat, 0, 4.9, d.sat) };
+    if (a.slider) { u.step = num(s.step, 1, 6, d.step); u.prog = s.prog === undefined ? d.prog : !!s.prog; }
+    out[a.key] = u;
+  }
+  return out;
+}
+function normState(src) {
+  const e = (src && src.engine) || {}, r = (src && src.ramp) || {};
+  return {
+    ui: normUi(src && src.ui),
+    engine: { eff: num(e.eff, 0.6, 2.2, DEF_ENGINE.eff), prim: num(e.prim, 0.6, 2.4, DEF_ENGINE.prim), sat: num(e.sat, 0, 4, DEF_ENGINE.sat) },
+    ramp: { mode: RAMP_MODES.includes(r.mode) ? r.mode : DEF_RAMP.mode, ms: Math.round(num(r.ms, 80, 1200, DEF_RAMP.ms)),
+            gain: num(r.gain, 0.1, 1, DEF_RAMP.gain), curve: num(r.curve, 1, 4, DEF_RAMP.curve) },
+  };
+}
+const current = () => normState({ ui, engine, ramp });
+const fingerprint = s => JSON.stringify(s);
+
+function sh(cmd) {
+  return new Promise(resolve => {
+    if (typeof ksu === "undefined" || !ksu.exec) { resolve({ errno: -1, stdout: "", stderr: "no ksu" }); return; }
+    const cb = "__cb" + Date.now() + Math.floor(Math.random() * 1e6);
+    window[cb] = (errno, stdout, stderr) => { delete window[cb]; resolve({ errno, stdout: stdout || "", stderr: stderr || "" }); };
+    try { ksu.exec(cmd, "{}", cb); } catch (e) { delete window[cb]; resolve({ errno: -1, stdout: "", stderr: String(e) }); }
+  });
+}
+function toast(t) { const el = document.getElementById("toast"); el.textContent = t; el.classList.add("show");
+  clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.remove("show"), 1600); }
+const b64 = s => btoa(unescape(encodeURIComponent(s)));
+const dirOf = p => p.slice(0, p.lastIndexOf("/"));
+function writeFile(path, text) {
+  return sh(`mkdir -p '${dirOf(path)}' && echo '${b64(text)}' | base64 -d > '${path}'`);
+}
+
+const pat = id => id === "sys" ? [] : (PATTERNS[id] || PATTERNS.low);
+const patText = id => T().pats[id] || T().pats.low;
+function scaled(seq, strength) { return seq.map(([p, s, d]) => [p, clamp(s * strength / 100, 0, 1), d]); }
+// The phmvib shim reads per-effect gain/punch from NOOP primitives: delay 500+gain*100 and 800+sat*40.
+function codes(u) { return [[0, 1, 500 + clamp(Math.round(u.g * 100), 0, 299)], [0, 1, 800 + clamp(Math.round(u.sat * 40), 0, 199)]]; }
+function previewCmd(seq) {
+  let c = "cmd vibrator_manager synced -f -u 18 -d phm primitives";
+  for (const [p, s, d] of seq) { if (d > 0) c += " -w " + d; c += " -s " + s.toFixed(2) + " " + p; }
+  return c;
+}
+function playAction(k, overridePat) {
+  const a = byKey(k), u = ui[k], pid = overridePat || u.p;
+  if (pid === "sys") { if (a.sys !== undefined) sh("cmd vibrator_manager feedback -f -d phm " + a.sys); return; }
+  const seq = pat(pid);
+  if (!seq.length) { toast(T().off); return; }
+  sh(previewCmd(codes(u).concat(scaled(seq, u.s))));
+}
+function sliderTest(overridePat) {
+  const u = ui.slider, seq0 = pat(overridePat || u.p);
+  if (!seq0.length) { toast(T().off); return; }
+  const base = scaled(seq0, u.s), steps = Math.min(20, Math.round(60 / u.step));
+  const seq = codes(u);
+  for (let i = 1; i <= steps; i++) {
+    const prog = i / (steps + 1), k = u.prog ? 0.45 + 0.55 * Math.pow(prog, 1.5) : 1;
+    base.forEach(([pp, s, d], j) => seq.push([pp, Math.min(1, s * k), j === 0 && i > 1 ? 45 : d]));
+  }
+  sh(previewCmd(seq.slice(0, 62)));
+}
+function rampTest() {
+  const seq = [];
+  for (let i = 0; i < 50; i++) seq.push([8, i / 49, 0]);
+  sh(previewCmd(seq));
+}
+
+function specOf(k) {
+  const u = ui[k];
+  if (u.p === "sys") return "sys";
+  const seq = pat(u.p);
+  if (!seq.length) return "off";
+  return scaled(seq, u.s).map(([pp, s, d]) => pp + ":" + s.toFixed(2) + ":" + d).join(",");
+}
+async function saveNow() {
+  const parts = [];
+  for (const a of ALL) {
+    parts.push(a.key + "=" + specOf(a.key));
+    if (ui[a.key].p !== "sys") parts.push(a.key + "_g=" + ui[a.key].g.toFixed(2), a.key + "_s=" + ui[a.key].sat.toFixed(2));
+  }
+  parts.push("slider_step=" + (ui.slider.step / 100).toFixed(3), "slider_prog=" + (ui.slider.prog ? 1 : 0));
+  const r = await sh("settings put global phm_haptics '" + parts.join(";") + "' && " +
+                     "settings put global phm_haptics_ui '" + JSON.stringify(ui) + "'");
+  return r.errno === 0;
+}
+let saveT = null;
+function save() {
+  clearTimeout(saveT);
+  saveT = setTimeout(async () => toast((await saveNow()) ? T().saved : T().saveErr), 250);
+}
+function tuneArgs() {
+  return `eff ${engine.eff} prim ${engine.prim} sat ${engine.sat} ramp_mode ${ramp.mode} ramp_ms ${Math.round(ramp.ms)} ` +
+         `ramp_gain ${(+ramp.gain).toFixed(2)} ramp_curve ${(+ramp.curve).toFixed(1)}`;
+}
+const applyEngine = preview => sh(`${preview ? "" : "NOPREVIEW=1 "}sh ${MOD}/tune.sh ${tuneArgs()}`);
+
+let presets = { builtin: [], mine: [] };
+const pname = p => typeof p.name === "object" && p.name ? (p.name[lang] || p.name.ru || p.name.en || "?") : String(p.name || "?");
+function parsePreset(text) {
+  try {
+    const j = JSON.parse(text);
+    if (!j || j.format !== FORMAT || !j.name) return null;
+    return { name: j.name, data: normState(j) };
+  } catch (e) { return null; }
+}
+async function readPresetDir(dir) {
+  const r = await sh(`for f in '${dir}'/*.json; do grep -qs '"${FORMAT}"' "$f" && { echo "@@PHM $f"; cat "$f"; echo; }; done`);
+  return r.stdout.split("@@PHM ").slice(1).map(chunk => {
+    const nl = chunk.indexOf("\n"), file = chunk.slice(0, nl).trim(), p = parsePreset(chunk.slice(nl + 1));
+    return p ? { id: file, file, ...p } : null;
+  }).filter(Boolean);
+}
+async function loadPresets() {
+  const [b, m] = await Promise.all([readPresetDir(MOD + "/presets"), readPresetDir(USER_DIR)]);
+  presets = { builtin: b.map(p => ({ ...p, builtin: true })), mine: m };
+}
+const allPresets = () => presets.builtin.concat(presets.mine);
+function activePreset() {
+  const fp = fingerprint(current());
+  return allPresets().find(p => fingerprint(p.data) === fp) || null;
+}
+const presetJson = (name, data) => JSON.stringify({ format: FORMAT, version: 1, name, ...data }, null, 1);
+const slug = s => (s.normalize("NFC").replace(/[^\p{L}\p{N}_-]+/gu, "_").replace(/^_+|_+$/g, "").slice(0, 60) || "preset");
+
+async function applyPreset(p) {
+  ({ ui, engine, ramp } = JSON.parse(JSON.stringify(p.data)));
+  const ok = await saveNow();
+  await applyEngine(false);
+  toast(ok ? T().applied(pname(p)) : T().saveErr);
+}
+async function saveNewPreset(name, data, msg) {
+  let n = name, i = 2;
+  while (presets.mine.some(p => pname(p) === n)) n = `${name} (${i++})`;
+  const path = `${USER_DIR}/u${Date.now()}.json`;
+  const r = await writeFile(path, presetJson(n, data));
+  if (r.errno !== 0) { toast(T().fsErr); return false; }
+  await loadPresets();
+  toast(msg || T().saved);
+  return path;
+}
+async function overwritePreset(p) {
+  const r = await writeFile(p.file, presetJson(p.name, current()));
+  if (r.errno !== 0) { toast(T().fsErr); return; }
+  await loadPresets();
+  toast(T().overwritten(pname(p)));
+}
+async function exportPreset(p) {
+  const path = `${EXPORT_DIR}/${slug(pname(p))}.json`;
+  const r = await writeFile(path, presetJson(p.name, p.data));
+  toast(r.errno === 0 ? T().exported(path.replace("/sdcard/", "")) : T().fsErr);
+}
+async function deletePreset(p) {
+  await sh(`rm -f '${p.file}'`);
+  await loadPresets();
+  toast(T().deleted);
+}
+
+function summary(k) {
+  const u = ui[k], name = patText(u.p)[0];
+  if (u.p === "sys" || u.p === "off") return name;
+  return T().sum(name, u.s, u.g.toFixed(2), u.sat.toFixed(1));
+}
+function rampSummary() {
+  const name = T().ramps[ramp.mode][0];
+  return ramp.mode === "rise" || ramp.mode === "ticks" ? T().rampSum(name, Math.round(ramp.ms), Math.round(ramp.gain * 100)) : name;
+}
+function anim(node, cls) {
+  if (!node) return;
+  node.classList.remove(cls);
+  void node.offsetWidth;
+  node.classList.add(cls);
+  node.addEventListener("animationend", function done(e) {
+    if (e.target !== node) return;
+    node.classList.remove(cls);
+    node.removeEventListener("animationend", done);
+  });
+}
+function enter(container, cls, stagger) {
+  anim(container, cls);
+  if (!stagger) return;
+  const kids = [...container.children].flatMap(c => c.id === "groups" ? [...c.children] : [c]);
+  kids.slice(0, 14).forEach((c, i) => { c.style.setProperty("--i", i); anim(c, "a-rise"); });
+}
+const wait = ms => new Promise(r => setTimeout(r, ms));
+function el(tag, cls, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; }
+function listItem(title, small, onOpen, onPlay) {
+  const it = el("div", "item", `<div class="t">${esc(title)}<small>${esc(small)}</small></div>` +
+    (onPlay ? `<button class="qplay" aria-label="${T().play}">▶</button>` : "") + `<span class="chev">›</span>`);
+  it.addEventListener("click", ev => {
+    if (onPlay && ev.target.classList.contains("qplay")) { ev.stopPropagation(); onPlay(); return; }
+    onOpen();
+  });
+  return it;
+}
+function renderHome() {
+  document.querySelectorAll("#lang button").forEach(b => b.classList.toggle("on", b.dataset.l === lang));
+  document.getElementById("sub").innerHTML = rich(T().sub);
+  const root = document.getElementById("groups");
+  root.innerHTML = "";
+  const section = (title, items) => {
+    root.appendChild(el("div", "group", esc(title)));
+    const list = el("div", "list");
+    items.forEach(i => list.appendChild(i));
+    root.appendChild(list);
+  };
+  const ap = activePreset();
+  section(T().groups.presets, [listItem(T().presetItem, ap ? pname(ap) : T().custom, () => go("presets"))]);
+  for (const g of GROUPS) {
+    const items = g.items.map(a => listItem(T().acts[a.key][0], summary(a.key), () => go(a.key),
+                                            () => a.slider ? sliderTest() : playAction(a.key)));
+    if (g.ramp) items.push(listItem(T().rampTitle, rampSummary(), () => go("ramp"), rampTest));
+    section(T().groups[g.id], items);
+  }
+  section(T().groups.engine, [listItem(T().engineTitle,
+    T().engineSum((+engine.eff).toFixed(2), (+engine.prim).toFixed(2), (+engine.sat).toFixed(1)), () => go("engine"))]);
+}
+function rangeRow(label, min, max, step, val, fmt, onInput, onChange) {
+  const r = el("div", "row", `<label>${esc(label)}</label><input type="range" min="${min}" max="${max}" step="${step}" value="${val}"><span class="val">${fmt(val)}</span>`);
+  const inp = r.querySelector("input"), v = r.querySelector(".val");
+  inp.addEventListener("input", () => { v.textContent = fmt(+inp.value); onInput(+inp.value); });
+  inp.addEventListener("change", () => onChange(+inp.value));
+  return r;
+}
+function page(title, hint) {
+  const root = document.getElementById("detail");
+  root.innerHTML = `<div class="top"><button class="back">${T().back}</button><h2>${esc(title)}</h2></div>` +
+                   (hint ? `<div class="hint">${rich(hint)}</div>` : "");
+  root.querySelector(".back").addEventListener("click", goBack);
+  return root;
+}
+function buttons(defs) {
+  const b = el("div", "btns");
+  for (const [label, cls, fn] of defs) { const x = el("button", "btn " + cls, esc(label)); x.addEventListener("click", fn); b.appendChild(x); }
+  return b;
+}
+function renderDetail(k) {
+  const a = byKey(k), u = ui[k], [title, hint] = T().acts[k];
+  const root = page(title, hint);
+  const test = () => a.slider ? sliderTest() : playAction(k);
+  const card = el("div", "card", `<h3>${T().pattern}</h3><div class="pats"></div>`);
+  const grid = card.querySelector(".pats");
+  const ids = a.slider ? SLIDER_PATTERNS : (a.sys !== undefined ? ["sys"] : []).concat(Object.keys(PATTERNS));
+  for (const id of ids) {
+    const [name, d] = patText(id), canPlay = id === "sys" || pat(id).length;
+    const p = el("div", "pat" + (u.p === id ? " sel" : ""),
+                 `<div class="name">${esc(name)}<small>${esc(d)}</small></div>` + (canPlay ? `<button class="play">▶</button>` : ""));
+    p.addEventListener("click", ev => {
+      if (ev.target.classList.contains("play")) { ev.stopPropagation(); a.slider ? sliderTest(id) : playAction(k, id); return; }
+      const was = u.p;
+      u.p = id;
+      if ((was === "sys") === (id === "sys")) grid.querySelectorAll(".pat").forEach(x => x.classList.toggle("sel", x === p));
+      else { renderDetail(k); if (id !== "sys") anim(document.querySelectorAll("#detail .card")[1], "a-rise"); }
+      save(); test();
+    });
+    grid.appendChild(p);
+  }
+  root.appendChild(card);
+  if (u.p !== "sys") {
+    const c2 = el("div", "card", `<h3>${T().character}</h3>`);
+    const done = () => { save(); test(); };
+    c2.appendChild(rangeRow(T().strength, 10, 100, 5, u.s, v => v + "%", v => u.s = v, done));
+    c2.appendChild(rangeRow(T().gain, 0.6, 2.9, 0.05, u.g, v => (+v).toFixed(2), v => u.g = v, done));
+    c2.appendChild(rangeRow(T().punch, 0, 4.9, 0.1, u.sat, v => (+v).toFixed(1), v => u.sat = v, done));
+    c2.appendChild(el("div", "note", rich(T().charNote)));
+    if (a.slider) {
+      c2.appendChild(rangeRow(T().step, 1, 6, 0.5, u.step, v => v + "%", v => u.step = v, () => { save(); sliderTest(); }));
+      const sw = el("label", "switch", `<input type="checkbox" ${u.prog ? "checked" : ""}> ${esc(T().prog)}`);
+      sw.querySelector("input").addEventListener("change", e => { u.prog = e.target.checked; save(); sliderTest(); });
+      c2.appendChild(sw);
+    }
+    root.appendChild(c2);
+  }
+  root.appendChild(buttons([[T().test, "primary", test],
+    [T().resetAction, "", () => {
+      ui[k] = defaults(k); renderDetail(k); save(); toast(T().resetDone);
+      document.querySelectorAll("#detail .card").forEach(c => anim(c, "a-fade"));
+    }]]));
+}
+function renderEngine() {
+  const root = page(T().engineTitle, T().engineHint);
+  const c = el("div", "card");
+  const apply = async () => { await applyEngine(true); toast(T().updated); };
+  c.appendChild(rangeRow(T().effects, 0.6, 2.2, 0.05, engine.eff, v => (+v).toFixed(2), v => engine.eff = v, apply));
+  c.appendChild(rangeRow(T().prims, 0.6, 2.4, 0.05, engine.prim, v => (+v).toFixed(2), v => engine.prim = v, apply));
+  c.appendChild(rangeRow(T().punch, 0, 4, 0.1, engine.sat, v => (+v).toFixed(1), v => engine.sat = v, apply));
+  root.appendChild(c);
+}
+let rampT = null;
+function rampApply(preview) {
+  clearTimeout(rampT);
+  rampT = setTimeout(async () => {
+    await applyEngine(false);
+    toast(T().updated);
+    if (preview) setTimeout(rampTest, 150);
+  }, 200);
+}
+function renderRamp() {
+  const root = page(T().rampTitle, T().rampHint);
+  const card = el("div", "card", `<h3>${T().mode}</h3><div class="pats"></div>`);
+  const grid = card.querySelector(".pats");
+  for (const m of RAMP_MODES) {
+    const [name, d] = T().ramps[m];
+    const p = el("div", "pat" + (ramp.mode === m ? " sel" : ""), `<div class="name">${esc(name)}<small>${esc(d)}</small></div>`);
+    p.addEventListener("click", () => {
+      const kind = x => x === "steps" ? "s" : x === "rise" || x === "ticks" ? "f" : "n";
+      const same = kind(ramp.mode) === kind(m);
+      ramp.mode = m;
+      if (same) grid.querySelectorAll(".pat").forEach(x => x.classList.toggle("sel", x === p));
+      else { renderRamp(); anim(document.querySelectorAll("#detail .card")[1], "a-rise"); }
+      rampApply(m !== "off");
+    });
+    grid.appendChild(p);
+  }
+  root.appendChild(card);
+  if (ramp.mode === "rise" || ramp.mode === "ticks" || ramp.mode === "steps") {
+    const c2 = el("div", "card", `<h3>${T().shape}</h3>`);
+    c2.appendChild(rangeRow(T().duration, 80, 1200, 10, ramp.ms, v => v + " " + T().ms, v => ramp.ms = v, () => rampApply(true)));
+    if (ramp.mode !== "steps") {
+      c2.appendChild(rangeRow(T().peak, 10, 100, 5, Math.round(ramp.gain * 100), v => v + "%", v => ramp.gain = v / 100, () => rampApply(true)));
+      c2.appendChild(rangeRow(T().curve, 1, 4, 0.1, ramp.curve, v => (+v).toFixed(1), v => ramp.curve = v, () => rampApply(true)));
+      c2.appendChild(el("div", "note", rich(T().rampNote)));
+    }
+    root.appendChild(c2);
+  }
+  root.appendChild(buttons([[T().test, "primary", rampTest],
+    [T().reset, "", () => {
+      ramp = { ...DEF_RAMP }; renderRamp(); rampApply(true);
+      document.querySelectorAll("#detail .card").forEach(c => anim(c, "a-fade"));
+    }]]));
+}
+
+let openPreset = null, mineList = null;
+const nextFrame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+function fold(child, shut) {
+  const f = el("div", "fold" + (shut ? " shut" : "")), inner = el("div", "in");
+  inner.appendChild(child);
+  f.appendChild(inner);
+  return f;
+}
+async function unfold(f) { await nextFrame(); f.classList.remove("shut"); }
+async function removeFolded(f) { f.classList.add("shut"); await wait(430); f.remove(); }
+const presetRows = () => [...document.querySelectorAll("#detail .prow")];
+function refreshActive() {
+  const ap = activePreset();
+  for (const r of presetRows()) {
+    const small = r.querySelector("small.on"), text = ap && ap.id === r.dataset.id ? T().active : "";
+    if (small.textContent !== text) { small.textContent = text; anim(small, "a-fade"); }
+  }
+}
+function togglePreset(id) {
+  openPreset = openPreset === id ? null : id;
+  for (const r of presetRows()) {
+    const open = r.dataset.id === openPreset;
+    r.querySelector(".acts").closest(".fold").classList.toggle("shut", !open);
+    r.querySelector(".chev").classList.toggle("open", open);
+  }
+}
+function presetRow(p) {
+  const isOpen = openPreset === p.id;
+  const it = el("div", "item", `<div class="t">${esc(pname(p))}<small class="on"></small></div>` +
+                               `<span class="chev${isOpen ? " open" : ""}">›</span>`);
+  it.addEventListener("click", () => togglePreset(p.id));
+  const acts = el("div", "acts");
+  const add = (label, cls, fn) => { const b = el("button", "btn " + cls, esc(label)); b.addEventListener("click", fn); acts.appendChild(b); };
+  add(T().apply, "primary", async () => { await applyPreset(p); refreshActive(); });
+  if (!p.builtin) add(T().overwrite, "", async () => { await overwritePreset(p); refreshActive(); });
+  add(T().exp, "", () => exportPreset(p));
+  const box = el("div");
+  box.append(it, fold(acts, !isOpen));
+  const row = fold(box, false);
+  row.classList.add("prow");
+  row.dataset.id = p.id;
+  if (!p.builtin) {
+    let armed = false, busy = false;
+    add(T().del, "danger", async ev => {
+      const b = ev.currentTarget;
+      if (busy) return;
+      if (!armed) {
+        armed = true;
+        b.textContent = T().delSure; b.classList.replace("danger", "armed");
+        setTimeout(() => { if (b.isConnected && !busy) { armed = false; b.textContent = T().del; b.classList.replace("armed", "danger"); } }, 3000);
+        return;
+      }
+      busy = true;
+      if (openPreset === p.id) openPreset = null;
+      if (presets.mine.length === 1) {
+        const empty = fold(el("div", "empty", rich(T().noMine)), true);
+        mineList.appendChild(empty);
+        unfold(empty);
+      }
+      await Promise.all([removeFolded(row), deletePreset(p)]);
+    });
+  }
+  return row;
+}
+async function addMineRow(path) {
+  const p = presets.mine.find(x => x.id === path);
+  if (!p || !mineList) return;
+  const placeholder = mineList.querySelector(".fold:not(.prow)");
+  const row = presetRow(p);
+  row.classList.add("shut");
+  mineList.appendChild(row);
+  if (placeholder) removeFolded(placeholder);
+  await unfold(row);
+  refreshActive();
+}
+function renderPresets() {
+  const root = page(T().groups.presets, T().presetsHint);
+  const saveCard = el("div", "card", `<h3>${T().saveAs}</h3><input type="text" maxlength="40" placeholder="${esc(T().namePh)}">`);
+  const input = saveCard.querySelector("input");
+  saveCard.appendChild(buttons([[T().save, "primary", async () => {
+    const n = input.value.trim();
+    if (!n) { toast(T().needName); input.focus(); return; }
+    const path = await saveNewPreset(n, current());
+    if (path) { input.value = ""; input.blur(); addMineRow(path); }
+  }]]));
+  root.appendChild(saveCard);
+  const section = (title, list, emptyText) => {
+    root.appendChild(el("div", "group", esc(title)));
+    const box = el("div", "list");
+    if (!list.length && emptyText) box.appendChild(fold(el("div", "empty", rich(emptyText)), false));
+    list.forEach(p => box.appendChild(presetRow(p)));
+    root.appendChild(box);
+    return box;
+  };
+  section(T().builtin, presets.builtin, "");
+  mineList = section(T().mine, presets.mine, T().noMine);
+  refreshActive();
+  root.appendChild(el("div", "note", rich(T().expHint)));
+
+  root.appendChild(el("div", "group", esc(T().imp)));
+  const imp = el("div", "card", `<div class="hint">${rich(T().impHint)}</div>`);
+  const slot = el("div");
+  const results = fold(slot, true);
+  imp.appendChild(results);
+  imp.appendChild(buttons([[T().find, "", async () => {
+    const found = (await Promise.all(IMPORT_DIRS.map(readPresetDir))).flat();
+    const box = el("div", "list");
+    box.style.marginBottom = "2px";
+    if (!found.length) box.appendChild(el("div", "empty", rich(T().noFiles)));
+    for (const f of found) {
+      const it = el("div", "item", `<div class="t">${esc(pname(f))}<small>${esc(f.file.replace("/sdcard/", ""))}</small></div>`);
+      const b = el("button", "btn", esc(T().doImport));
+      b.style.flex = "none"; b.style.minWidth = "0";
+      b.addEventListener("click", async () => {
+        const path = await saveNewPreset(pname(f), f.data, T().imported(pname(f)));
+        if (path) addMineRow(path);
+      });
+      it.appendChild(b);
+      box.appendChild(it);
+    }
+    if (!results.classList.contains("shut")) { results.classList.add("shut"); await wait(260); }
+    slot.replaceChildren(box);
+    unfold(results);
+  }]]));
+  root.appendChild(imp);
+}
+
+let view = null;
+function go(k) {
+  view = k;
+  if (k === "presets") openPreset = null;
+  try { history.pushState({ k: k }, "", k ? "#a=" + k : "#"); } catch (e) {}
+  route("fwd");
+}
+function goBack() {
+  if (history.state && history.state.k) { try { history.back(); return; } catch (e) {} }
+  view = null; route("back");
+}
+window.addEventListener("popstate", ev => { view = ev.state && ev.state.k ? ev.state.k : null; route(view ? "fwd" : "back"); });
+let homeScroll = 0;
+const PAGES = { engine: renderEngine, ramp: renderRamp, presets: renderPresets };
+function route(mode) {
+  document.documentElement.lang = lang;
+  const home = document.getElementById("home"), det = document.getElementById("detail");
+  const render = view && (PAGES[view] || (byKey(view) && (() => renderDetail(view))));
+  const cls = { fwd: "a-fwd", back: "a-back", fade: "a-fade" }[mode];
+  if (render) {
+    const entering = det.classList.contains("hidden");
+    if (entering) homeScroll = window.scrollY;
+    const y = window.scrollY;
+    render();
+    home.classList.add("hidden"); det.classList.remove("hidden");
+    window.scrollTo(0, entering || mode ? 0 : y);
+    if (cls) enter(det, cls, mode !== "fade");
+  } else {
+    const leaving = home.classList.contains("hidden");
+    det.classList.add("hidden"); home.classList.remove("hidden"); renderHome();
+    if (leaving) window.scrollTo(0, homeScroll);
+    if (cls) enter(home, cls, mode !== "fade");
+  }
+}
+document.querySelectorAll("#lang button").forEach(b => b.addEventListener("click", () => {
+  lang = b.dataset.l;
+  sh(`settings put global phm_haptics_lang ${lang}`);
+  route("fade"); status();
+}));
+
+let statusOut = null;
+async function status() {
+  if (statusOut === null) {
+    document.getElementById("status").innerHTML = `<span class="pill">${T().checking}</span>`;
+    const r = await sh("P=$(pidof vendor.qti.hardware.vibrator.service); grep -q libphmvib /proc/$P/maps && echo SHIM; " +
+      "C=/data/adb/modules/zygisk_vector/cli; $C modules ls 2>/dev/null | grep -q 'com.phm.haptics.*enabled' && echo XP; " +
+      "S=$($C scope ls com.phm.haptics 2>/dev/null); echo \"$S\" | grep -qE '^(system|android) ' && echo SYS; " +
+      "echo \"$S\" | grep -q '^com.nothing.launcher' && echo LCH");
+    statusOut = r.stdout;
+  }
+  const flags = ["SHIM", "XP", "SYS", "LCH"].map(f => statusOut.includes(f));
+  const st = document.getElementById("status");
+  st.innerHTML = T().pills.map((t, i) => `<span class="pill ${flags[i] ? "ok" : "bad"}">${esc(t)}</span>`).join("");
+  anim(st, "a-fade");
+}
+
+(async () => {
+  const r = await sh(`settings get global phm_haptics_lang; echo @@PHM; settings get global phm_haptics_ui; echo @@PHM; cat ${MOD}/phm.conf`);
+  const [l = "", saved = "", conf = ""] = r.stdout.split("@@PHM");
+  const lt = l.trim();
+  lang = lt === "ru" ? "ru" : "en";
+  const get = k => { const m = conf.match(new RegExp("^" + k + "=([^\\s]+)", "m")); return m ? m[1] : null; };
+  let savedUi = null;
+  try { savedUi = JSON.parse(saved.trim()); } catch (e) {}
+  ({ ui, engine, ramp } = normState({
+    ui: savedUi,
+    engine: { eff: get("gain_eff"), prim: get("gain_prim"), sat: get("sat") },
+    ramp: { mode: get("ramp_mode"), ms: get("ramp_ms"), gain: get("ramp_gain"), curve: get("ramp_curve") },
+  }));
+  await loadPresets();
+  route("fwd"); status();
+})();
+</script>
+</body>
+</html>

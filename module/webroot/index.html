@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Metroid Fixes</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="home" class="a-fwd">
+  <div class="head"><h1>Metroid Fixes</h1>
+    <div class="lang" id="lang"><button data-l="ru">RU</button><button data-l="en">EN</button></div></div>
+  <div class="sub" id="sub"></div>
+  <div class="list" id="menu"></div>
+</div>
+<div class="toast" id="toast"></div>
+<script src="fx.js"></script>
+<script>
+let st = { shim: null, aac: null, dsp: null };
+function render() {
+  document.getElementById("sub").innerHTML = rich(F().sub);
+  const m = document.getElementById("menu");
+  m.innerHTML = "";
+  const hs = st.shim === null ? F().checking : st.shim ? F().hapticsOk : F().hapticsNo;
+  const as = st.aac === null ? F().checking : `224 kbps · ${st.aac ? F().on : F().off}`;
+  const ds = st.dsp === null ? F().checking : st.dsp ? F().on : F().off;
+  [[F().haptics, hs, "haptics.html", st.shim], [F().aac, as, "aac.html", st.aac], [F().display, ds, "display.html", st.dsp]].forEach(([[t, d], s, href, ok], i) => {
+    const it = listItem(t, d + " · " + s, () => { location.href = href; }, ok ? "on" : "");
+    it.style.setProperty("--i", i); it.classList.add("a-rise");
+    m.appendChild(it);
+  });
+}
+(async () => {
+  await loadLang();
+  langSwitch(() => { render(); fadeIn(document.getElementById("home")); });
+  render();
+  const r = await sh(`P=$(pidof vendor.qti.hardware.vibrator.service); grep -q libphmvib /proc/$P/maps && echo SHIM; sh ${FX_MOD}/aac/aacctl.sh status; sh ${FX_MOD}/display/displayctl.sh status`);
+  st.shim = r.stdout.includes("SHIM");
+  st.aac = /bt=\d+ hal=\d+ en=1/.test(r.stdout);
+  st.dsp = /^en=1 /m.test(r.stdout);
+  render();
+})();
+</script>
+</body>
+</html>

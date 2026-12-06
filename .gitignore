@@ -1,0 +1,12 @@
+dist/
+__pycache__/
+haptics/dist/
+haptics/xposed/out/
+haptics/hal/libphmvib.so
+haptics/hal/vibwrap
+haptics/hal/firmware/
+haptics/stock/
+haptics/signing_key.pem
+haptics/signing_cert.der
+*.zip
+*.apk

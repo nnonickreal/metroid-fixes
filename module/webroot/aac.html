@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AAC Patcher</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="page" class="a-fwd">
+  <div class="head"><button class="back" id="back"></button><h1>AAC Patcher</h1>
+    <div class="lang" id="lang"><button data-l="ru">RU</button><button data-l="en">EN</button></div></div>
+  <div class="sub" id="sub"></div>
+  <div class="status" id="status"></div>
+  <div class="list" id="ctl" style="margin-top:14px"></div>
+  <div class="note" id="note"></div>
+</div>
+<div class="toast" id="toast"></div>
+<script src="fx.js"></script>
+<script>
+let s = null, busy = false;
+const parse = out => Object.fromEntries((out.match(/\w+=\d+/g) || []).map(kv => kv.split("=")).map(([k, v]) => [k, +v]));
+async function refresh() { s = parse((await sh(`sh ${FX_MOD}/aac/aacctl.sh status`)).stdout); render(); }
+function render() {
+  document.getElementById("back").textContent = F().back;
+  document.getElementById("sub").innerHTML = rich(F().aacSub);
+  document.getElementById("note").innerHTML = rich(F().note);
+  const stt = document.getElementById("status");
+  stt.innerHTML = s ? F().pills.map((t, i) => `<span class="pill ${(i ? s.hal : s.bt) ? "ok" : "bad"}">${esc(t)}</span>`).join("")
+                    : `<span class="pill">${esc(F().checking)}</span>`;
+  const ctl = document.getElementById("ctl");
+  ctl.innerHTML = "";
+  const on = s && s.en;
+  const it = el("div", "item", `<div class="t">${esc(F().toggle)}<small class="${on ? "on" : ""}">${esc(busy ? F().applying : (on ? F().on : F().off) + (s ? " · " + F().rate(s.rate) : ""))}</small></div>` +
+                               `<label class="switch" style="margin:0"><input type="checkbox" ${on ? "checked" : ""} ${busy || !s ? "disabled" : ""}></label>`);
+  it.addEventListener("click", ev => { if (ev.target.tagName !== "INPUT") ev.preventDefault(); toggle(!on); });
+  ctl.appendChild(it);
+}
+async function toggle(want) {
+  if (busy || !s) return;
+  busy = true; render(); toast(F().applying, 25000);
+  const r = await sh(`sh ${FX_MOD}/aac/aacctl.sh ${want ? "on" : "off"} 2>&1`);
+  s = parse(r.stdout); busy = false; render();
+  const ok = want ? s.bt && s.hal : !s.bt && !s.hal;
+  toast(ok ? F().done : F().fail + (r.stdout.match(/ERR.*/) ? ": " + r.stdout.match(/ERR.*/)[0] : ""), 3500);
+}
+document.getElementById("back").addEventListener("click", () => { location.href = "index.html"; });
+(async () => {
+  await loadLang();
+  langSwitch(() => { render(); fadeIn(document.getElementById("page")); });
+  render();
+  refresh();
+})();
+</script>
+</body>
+</html>

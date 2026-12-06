@@ -1,0 +1,86 @@
+{
+ "format": "pixel-haptics-preset",
+ "version": 1,
+ "name": "pixel",
+ "ui": {
+  "shade": {
+   "p": "low_soft",
+   "s": 55,
+   "g": 1.65,
+   "sat": 1.5
+  },
+  "nav_shade": {
+   "p": "bump",
+   "s": 60,
+   "g": 1.3,
+   "sat": 0
+  },
+  "tile_on": {
+   "p": "dbl_click",
+   "s": 100,
+   "g": 2.9,
+   "sat": 4.9
+  },
+  "tile_off": {
+   "p": "dbl_click",
+   "s": 100,
+   "g": 2.9,
+   "sat": 4.9
+  },
+  "slider": {
+   "p": "tick_light",
+   "s": 25,
+   "g": 0.95,
+   "sat": 1.8,
+   "step": 6,
+   "prog": true
+  },
+  "recents_scroll": {
+   "p": "thud",
+   "s": 10,
+   "g": 0.95,
+   "sat": 0
+  },
+  "long_press": {
+   "p": "low_soft",
+   "s": 100,
+   "g": 1.05,
+   "sat": 2
+  },
+  "back_pull": {
+   "p": "low_soft",
+   "s": 100,
+   "g": 0.6,
+   "sat": 0.4
+  },
+  "back_release": {
+   "p": "tick",
+   "s": 30,
+   "g": 1.2,
+   "sat": 1
+  },
+  "kbd_tap": {
+   "p": "click_soft",
+   "s": 55,
+   "g": 2.2,
+   "sat": 2.2
+  },
+  "kbd_release": {
+   "p": "click",
+   "s": 10,
+   "g": 0.9,
+   "sat": 0
+  }
+ },
+ "engine": {
+  "eff": 1.45,
+  "prim": 1.6,
+  "sat": 2.2
+ },
+ "ramp": {
+  "mode": "ticks",
+  "ms": 490,
+  "gain": 0.3,
+  "curve": 1.6
+ }
+}
